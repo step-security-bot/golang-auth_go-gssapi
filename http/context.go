@@ -15,7 +15,6 @@ type contextKey struct {
 func (k *contextKey) String() string { return "gssapi/http context value " + k.name }
 
 var connContextKey = &contextKey{"conn"}
-var serverContextKey = &contextKey{"server"}
 var initiatorContextKey = &contextKey{"initiator"}
 var hasCBContextKey = &contextKey{"has-cb"}
 
@@ -23,13 +22,6 @@ var hasCBContextKey = &contextKey{"has-cb"}
 // as part of the http.Request context.
 func stashConnContext(ctx context.Context, c net.Conn) context.Context {
 	ctx = context.WithValue(ctx, connContextKey, c)
-	return ctx
-}
-
-// Record the http.Server in the connection's context which is passed to Handlers
-// as part of the http.Request context.
-func stashServerContext(ctx context.Context, s *http.Server) context.Context {
-	ctx = context.WithValue(ctx, serverContextKey, s)
 	return ctx
 }
 
@@ -55,7 +47,7 @@ func getConnContext(ctx context.Context) net.Conn {
 
 // getServerContext returns the http.Server from a context
 func getServerContext(ctx context.Context) *http.Server {
-	server, ok := ctx.Value(serverContextKey).(*http.Server)
+	server, ok := ctx.Value(http.ServerContextKey).(*http.Server)
 	if !ok {
 		return nil
 	}

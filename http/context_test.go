@@ -5,7 +5,6 @@ package http
 import (
 	"context"
 	"net"
-	"net/http"
 	"testing"
 )
 
@@ -34,26 +33,6 @@ func TestStashAndGetConnContext(t *testing.T) {
 	}
 }
 
-func TestStashAndGetServerContext(t *testing.T) {
-	baseCtx := context.Background()
-	server := &http.Server{}
-
-	ctxWithServer := stashServerContext(baseCtx, server)
-
-	got := getServerContext(ctxWithServer)
-	if got == nil {
-		t.Fatalf("expected non-nil server from context")
-	}
-	if got != server {
-		t.Fatalf("expected server %p, got %p", server, got)
-	}
-
-	// Unknown type or missing key should return nil
-	if getServerContext(baseCtx) != nil {
-		t.Fatalf("expected nil server from base context")
-	}
-}
-
 func TestStashAndGetInitiatorNameContext(t *testing.T) {
 	baseCtx := context.Background()
 	initiator := &InitiatorName{
@@ -76,5 +55,3 @@ func TestStashAndGetInitiatorNameContext(t *testing.T) {
 		t.Fatalf("expected nil initiator name from base context")
 	}
 }
-
-

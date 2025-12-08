@@ -46,6 +46,9 @@ func GetInitiatorName(r *http.Request) (*InitiatorName, bool) {
 	return i, true
 }
 
+// HasChannelBindings can be used by a [Handler] to verify whether the initiator
+// supplied matching channel bindings.  The function will only ever return true
+// if the underlying provider supports the Channel Bound extension.
 func HasChannelBindings(r *http.Request) bool {
 	return getHasCBContext(r.Context())
 }
@@ -69,7 +72,17 @@ func WithAcceptorCredential(credential gssapi.Credential) HandlerOption {
 	}
 }
 
-// WithChannelBindingType sets the channel binding type for the Handler
+// WithAcceptorChannelBindingDisposition sets the channel binding type for the Handler.
+//
+// The disposition can be one of:
+//   - ChannelBindingDispositionIgnore: ignore channel bindings
+//   - ChannelBindingDispositionRequire: require channel bindings
+//   - ChannelBindingDispositionIfAvailable: use channel bindings if supplied by the initiator
+//
+// Note that TLS channel bindings need access to the server certifficate presented to the client.
+// For that we need to stash the connection information in the connection's context so that
+// it can be retreieved by the handler.  This can be achieved by using [ServerWithStashConn]
+// to create the http.Server.
 func WithAcceptorChannelBindingDisposition(disposition ChannelBindingDisposition) HandlerOption {
 	return func(s *Handler) {
 		s.channelBindingDisposition = disposition
@@ -90,7 +103,7 @@ func NewHandler(provider gssapi.Provider, next http.Handler, options ...HandlerO
 	// when the GCC_C_CHANNEL_BOUND_FLAG is available.
 	if h.channelBindingDisposition == ChannelBindingDispositionRequire &&
 		!provider.HasExtension(gssapi.HasExtChannelBindingSignalling) {
-		return nil, errors.New("Channel bound GGSSAPI signalling extension unavailable: cannot require channel bindings")
+		return nil, errors.New("channel bound GGSSAPI signalling extension unavailable: cannot require channel bindings")
 	}
 
 	return h, nil
@@ -202,14 +215,16 @@ func (h *Handler) log(ctx context.Context, format string, args ...interface{}) {
 	logger.Printf(format, args...)
 }
 
-// ServerWithStashConn returns a new http.Server with a ConnContext function that
+// ServerWithStashConn returns a new http.Server with a [http.Server.ConnContext] function that
 // stashes the net.Conn in the connection's context.  The original ConnContext function
-// is called if it is not nil.
+// is then called if it is not nil.
+//
+// This is intended to be be used when channel bindings are enabled.  The connection information
+// is required by the handler to determine the server certificate used for the TLS connection.
 func ServerWithStashConn(s *http.Server) *http.Server {
 	oldConnContext := s.ConnContext
 	s.ConnContext = func(ctx context.Context, c net.Conn) context.Context {
 		ctx = stashConnContext(ctx, c)
-		ctx = stashServerContext(ctx, s)
 		if oldConnContext != nil {
 			return oldConnContext(ctx, c)
 		}
@@ -261,7 +276,9 @@ func (h *Handler) getServerCertificate(ctx context.Context) (*x509.Certificate, 
 			ServerName:        tlsState.ServerName,
 			SupportedVersions: []uint16{tlsState.Version},
 			CipherSuites:      []uint16{tlsState.CipherSuite},
-			SupportedCurves:   []tls.CurveID{tlsState.CurveID},
+
+			// TODO: un-comment after Go 1.24 is deprecated
+			//SupportedCurves:   []tls.CurveID{tlsState.CurveID},
 		}
 
 		cert, err := config.GetCertificate(helloInfo)

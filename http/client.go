@@ -68,7 +68,7 @@ type GSSAPITransport struct {
 // ClientOption is a function that configures a Client
 type ClientOption func(c *GSSAPITransport)
 
-// WithOpportunistic configures the client to opportunisticly authenticate
+// WithInitiatorOpportunistic configures the client to opportunisticly authenticate
 //
 // Opportunistic authentication means that the client does not wait for the server to
 // respond with a 401 status code before sending an authentication token.  This
@@ -81,7 +81,7 @@ func WithInitiatorOpportunistic() ClientOption {
 	}
 }
 
-// WithOpportunisticFunc configures the client to use a custom function to determine
+// WithInitiatorOpportunisticFunc configures the client to use a custom function to determine
 // if opportunistic authentication should be used for a given URL.
 func WithInitiatorOpportunisticFunc(opportunisticFunc OpportunisticFunc) ClientOption {
 	return func(c *GSSAPITransport) {
@@ -89,7 +89,7 @@ func WithInitiatorOpportunisticFunc(opportunisticFunc OpportunisticFunc) ClientO
 	}
 }
 
-// WithMutual configures the client to request mutual authentication
+// WithInitiatorMutual configures the client to request mutual authentication
 //
 // Mutual authentication means that the client and server both authenticate each other.
 // It causes the server to respond with a GSSAPI authentication token in the Authorization header
@@ -100,14 +100,14 @@ func WithInitiatorMutual() ClientOption {
 	}
 }
 
-// WithCredential configures the client to use a specific credential
+// WithInitiatorCredential configures the client to use a specific credential
 func WithInitiatorCredential(cred gssapi.Credential) ClientOption {
 	return func(c *GSSAPITransport) {
 		c.credential = cred
 	}
 }
 
-// WithSpnFunc provides a custom function to provide the Service Principal Name (SPN) for a given URL.
+// WithInitiatorSpnFunc provides a custom function to provide the Service Principal Name (SPN) for a given URL.
 //
 // The default uses "HTTP@" + the host name of the URL.
 func WithInitiatorSpnFunc(spnFunc SpnFunc) ClientOption {
@@ -116,14 +116,14 @@ func WithInitiatorSpnFunc(spnFunc SpnFunc) ClientOption {
 	}
 }
 
-// WithDelegationPolicy configures the client to use a custom credential delegation policy.
+// WithIniiatorDelegationPolicy configures the client to use a custom credential delegation policy.
 func WithIniiatorDelegationPolicy(delegationPolicy DelegationPolicy) ClientOption {
 	return func(c *GSSAPITransport) {
 		c.delegationPolicy = delegationPolicy
 	}
 }
 
-// WithExpect100Threshold configures the client to use the Expect: Continue header
+// WithInitiatorExpect100Threshold configures the client to use the Expect: Continue header
 // if the request body is larger than the threshold.
 //
 // Use of the Expect: Continue header is disabled by default due to concerns about the
@@ -134,14 +134,14 @@ func WithInitiatorExpect100Threshold(threshold int64) ClientOption {
 	}
 }
 
-// WithRoundTripper configures the client to use a custom round tripper
+// WithInitiatorRoundTripper configures the client to use a custom round tripper
 func WithInitiatorRoundTripper(transport http.RoundTripper) ClientOption {
 	return func(c *GSSAPITransport) {
 		c.transport = transport
 	}
 }
 
-// WithHttpLogging configures the client to log the HTTP requests and responses
+// WithInititorHttpLogging configures the client to log the HTTP requests and responses
 // Does nothing without a log function
 func WithInititorHttpLogging() ClientOption {
 	return func(c *GSSAPITransport) {
@@ -149,14 +149,14 @@ func WithInititorHttpLogging() ClientOption {
 	}
 }
 
-// WithLogFunc configures the client to use a custom log function
+// WithInitiatorLogFunc configures the client to use a custom log function
 func WithInitiatorLogFunc(logFunc func(format string, args ...interface{})) ClientOption {
 	return func(c *GSSAPITransport) {
 		c.logFunc = logFunc
 	}
 }
 
-// WithChannelBindingDisposition configures how the client handles channel binding.
+// WithInitiatorChannelBindingDisposition configures how the client handles channel binding.
 func WithInitiatorChannelBindingDisposition(disposition ChannelBindingDisposition) ClientOption {
 	return func(c *GSSAPITransport) {
 		c.channelBindingDisposition = disposition
@@ -186,7 +186,7 @@ func NewTransport(provider gssapi.Provider, options ...ClientOption) (*GSSAPITra
 	// when the GCC_C_CHANNEL_BOUND_FLAG is available.
 	if t.channelBindingDisposition == ChannelBindingDispositionRequire &&
 		!provider.HasExtension(gssapi.HasExtChannelBindingSignalling) {
-		return nil, errors.New("Channel bound GGSSAPI signalling extension unavailable: cannot require channel bindings")
+		return nil, errors.New("channel bound GGSSAPI signalling extension unavailable: cannot require channel bindings")
 	}
 
 	if transport, ok := t.transport.(*http.Transport); ok {
@@ -213,8 +213,8 @@ func NewTransport(provider gssapi.Provider, options ...ClientOption) (*GSSAPITra
 // NewClient returns a [http.Client] that uses [GSSAPITransport] to enable GSSAPI authentication.
 //
 // If an existing client is provided, it will be copied and the [http.RoundTripper] will be replaced with a
-// new [GSSAPITransport].  Otherwise the default [http.Client] will be used. The [http.RoundTripper] in the
-// returned client will wrap the transport from the supplied client or [http.DefaultTransport].
+// new [GSSAPITransport] that wraps the original transport.
+// Otherwise [http.DefaultClient] will be used, with a [GSSAPITransport] that wraps [http.DefaultTransport].
 func NewClient(provider gssapi.Provider, client *http.Client, options ...ClientOption) (*http.Client, error) {
 	if client == nil {
 		client = http.DefaultClient

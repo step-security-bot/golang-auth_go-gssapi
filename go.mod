@@ -2,10 +2,8 @@ module github.com/golang-auth/go-gssapi/v3
 
 go 1.24
 
-replace github.com/golang-auth/go-channelbinding => ../go-channelbinding
-
 require (
-	github.com/golang-auth/go-channelbinding v1.0.4
+	github.com/golang-auth/go-channelbinding v1.0.5
 	github.com/stretchr/testify v1.9.0
 )
 
